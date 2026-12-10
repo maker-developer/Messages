@@ -10,4 +10,10 @@
     <string name="arc_style_noche">Noche (oscuro)</string>
     <string name="arc_style_tinta">Tinta (cálido)</string>
     <string name="arc_messages_title">Mensajes</string>
+    <string name="arc_call">Llamar</string>
+    <string name="arc_contact">Contacto</string>
+    <string name="arc_copy">Copiar</string>
+    <string name="arc_phone_label">Teléfono</string>
+    <string name="arc_block_contact">Bloquear contacto</string>
+    <string name="arc_not_encrypted">Los mensajes de texto (SMS) no están encriptados.</string>
 </resources>

@@ -35,6 +35,144 @@
             android:layout_height="match_parent"
             android:orientation="vertical">
 
+            <LinearLayout
+                android:id="@+id/details_hero"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="8dp"
+                android:paddingBottom="20dp">
+
+                <ImageView
+                    android:id="@+id/details_avatar"
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/details_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="24dp"
+                    android:layout_marginTop="12dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:textSize="26sp"
+                    android:textStyle="bold"
+                    tools:text="Laura Martínez" />
+
+                <LinearLayout
+                    android:id="@+id/details_actions"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/details_call"
+                        android:layout_width="76dp"
+                        android:layout_height="wrap_content"
+                        android:background="?selectableItemBackgroundBorderless"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
+
+                        <ImageView
+                            android:id="@+id/details_call_icon"
+                            android:layout_width="52dp"
+                            android:layout_height="52dp"
+                            android:importantForAccessibility="no"
+                            android:padding="14dp"
+                            android:src="@drawable/arc_phone" />
+
+                        <TextView
+                            android:id="@+id/details_call_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/arc_call"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/details_contact"
+                        android:layout_width="76dp"
+                        android:layout_height="wrap_content"
+                        android:background="?selectableItemBackgroundBorderless"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
+
+                        <ImageView
+                            android:id="@+id/details_contact_icon"
+                            android:layout_width="52dp"
+                            android:layout_height="52dp"
+                            android:importantForAccessibility="no"
+                            android:padding="14dp"
+                            android:src="@drawable/arc_user" />
+
+                        <TextView
+                            android:id="@+id/details_contact_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/arc_contact"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/details_copy"
+                        android:layout_width="76dp"
+                        android:layout_height="wrap_content"
+                        android:background="?selectableItemBackgroundBorderless"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
+
+                        <ImageView
+                            android:id="@+id/details_copy_icon"
+                            android:layout_width="52dp"
+                            android:layout_height="52dp"
+                            android:importantForAccessibility="no"
+                            android:padding="14dp"
+                            android:src="@drawable/arc_copy" />
+
+                        <TextView
+                            android:id="@+id/details_copy_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/arc_copy"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/details_phone_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginBottom="12dp"
+                android:orientation="vertical"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="12dp">
+
+                <TextView
+                    android:id="@+id/details_phone_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/arc_phone_label"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/details_phone_number"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textSize="17sp"
+                    tools:text="(305) 555-0100" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/notifications_heading"
                 style="@style/SettingsSectionLabelStyle"
@@ -72,7 +210,8 @@
 
             <include
                 android:id="@+id/settings_conversation_notifications_divider"
-                layout="@layout/divider" />
+                layout="@layout/divider"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/conversation_name_heading"
@@ -98,7 +237,8 @@
 
             <include
                 android:id="@+id/settings_conversation_name_divider"
-                layout="@layout/divider" />
+                layout="@layout/divider"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/members_heading"
@@ -110,12 +250,36 @@
             <org.fossify.commons.views.MyRecyclerView
                 android:id="@+id/participants_recyclerview"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/medium_margin"
                 android:clipToPadding="false"
                 app:layoutManager="org.fossify.commons.views.MyLinearLayoutManager"
                 tools:itemCount="3"
                 tools:listitem="@layout/item_contact_with_number" />
+
+            <TextView
+                android:id="@+id/details_block"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="16dp"
+                android:background="?selectableItemBackground"
+                android:minHeight="52dp"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="18dp"
+                android:text="@string/arc_block_contact"
+                android:textColor="#E5484D"
+                android:textSize="17sp" />
+
+            <TextView
+                android:id="@+id/details_not_encrypted"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="34dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="32dp"
+                android:text="@string/arc_not_encrypted"
+                android:textSize="13sp" />
 
         </LinearLayout>
 

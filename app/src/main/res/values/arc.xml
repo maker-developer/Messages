@@ -19,4 +19,10 @@
     <string name="arc_style_noche">Noche (dark)</string>
     <string name="arc_style_tinta">Tinta (warm)</string>
     <string name="arc_messages_title">Messages</string>
+    <string name="arc_call">Call</string>
+    <string name="arc_contact">Contact</string>
+    <string name="arc_copy">Copy</string>
+    <string name="arc_phone_label">Phone</string>
+    <string name="arc_block_contact">Block contact</string>
+    <string name="arc_not_encrypted">Text messages (SMS) are not encrypted.</string>
 </resources>

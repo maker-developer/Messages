@@ -1084,6 +1084,11 @@ class ThreadActivity : SimpleActivity() {
     private fun setHeaderTitle(title: String) = binding.apply {
         threadToolbar.title = null
         threadHeaderName.text = title
+        threadHeader.setOnClickListener {
+            if (conversation != null && !isRecycleBin) {
+                launchConversationDetails(threadId)
+            }
+        }
         val photoUri = participants.singleOrNull()?.photoUri.orEmpty()
         SimpleContactsHelper(this@ThreadActivity).loadContactImage(photoUri, threadHeaderAvatar, title)
     }

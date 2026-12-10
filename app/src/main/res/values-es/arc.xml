@@ -4,4 +4,9 @@
     <string name="arc_sent">Enviado</string>
     <string name="arc_text_message">Mensaje de texto</string>
     <string name="arc_multimedia_message">Mensaje multimedia</string>
+    <string name="arc_today">Hoy</string>
+    <string name="arc_chat_style">Estilo del chat</string>
+    <string name="arc_style_aire">Aire (predeterminado)</string>
+    <string name="arc_style_noche">Noche (oscuro)</string>
+    <string name="arc_style_tinta">Tinta (cálido)</string>
 </resources>

@@ -13,4 +13,9 @@
     <string name="arc_sent">Sent</string>
     <string name="arc_text_message">Text message</string>
     <string name="arc_multimedia_message">Multimedia message</string>
+    <string name="arc_today">Today</string>
+    <string name="arc_chat_style">Chat style</string>
+    <string name="arc_style_aire">Aire (default)</string>
+    <string name="arc_style_noche">Noche (dark)</string>
+    <string name="arc_style_tinta">Tinta (warm)</string>
 </resources>

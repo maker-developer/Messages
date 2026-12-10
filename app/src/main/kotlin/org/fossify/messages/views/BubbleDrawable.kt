@@ -1,6 +1,7 @@
 package org.fossify.messages.views
 
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -8,17 +9,19 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
 
 /**
- * Chat bubble with an optional curled tail at the bottom corner.
+ * Chat bubble (solid or vertical gradient) with an optional curled tail at the bottom corner.
  *
  * The tail area ([tailWidth]) is always reserved on the tail side, so bubbles of the same
  * group line up whether or not they draw the tail. Sent bubbles put the tail on the right,
  * received ones on the left (mirrored).
  */
 class BubbleDrawable(
-    color: Int,
+    private val topColor: Int,
+    private val bottomColor: Int,
     private val isSent: Boolean,
     private val hasTail: Boolean,
     density: Float,
@@ -27,12 +30,20 @@ class BubbleDrawable(
     val tailWidth = 6f * density
     private val radius = 18f * density
     private val dp = density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bottomColor }
     private val path = Path()
     private val mirror = Matrix()
 
     override fun onBoundsChange(bounds: Rect) {
         super.onBoundsChange(bounds)
+        paint.shader = if (topColor != bottomColor && bounds.height() > 0) {
+            LinearGradient(
+                0f, bounds.top.toFloat(), 0f, bounds.bottom.toFloat(),
+                topColor, bottomColor, Shader.TileMode.CLAMP
+            )
+        } else {
+            null
+        }
         buildPath(bounds)
     }
 

@@ -9,8 +9,11 @@ import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
 import android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.provider.DocumentsContract
@@ -42,7 +45,6 @@ import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.res.ResourcesCompat
-import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -158,6 +160,7 @@ import org.fossify.messages.extensions.updateConversationArchivedStatus
 import org.fossify.messages.extensions.updateLastConversationMessage
 import org.fossify.messages.extensions.updateScheduledMessagesThreadId
 import org.fossify.messages.helpers.AudioPlayerManager
+import org.fossify.messages.helpers.chatPalette
 import org.fossify.messages.helpers.CAPTURE_AUDIO_INTENT
 import org.fossify.messages.helpers.CAPTURE_PHOTO_INTENT
 import org.fossify.messages.helpers.CAPTURE_VIDEO_INTENT
@@ -213,6 +216,7 @@ class ThreadActivity : SimpleActivity() {
     private var bus: EventBus? = null
     private var conversation: Conversation? = null
     private var participants = ArrayList<SimpleContact>()
+    private val palette by lazy { chatPalette() }
     private var privateContacts = ArrayList<SimpleContact>()
     private var messages: List<Message> = emptyList()
     private val availableSIMCards = ArrayList<SIMCard>()
@@ -263,7 +267,7 @@ class ThreadActivity : SimpleActivity() {
 
         threadId = intent.getLongExtra(THREAD_ID, 0L)
         intent.getStringExtra(THREAD_TITLE)?.let {
-            binding.threadToolbar.title = it
+            setHeaderTitle(it)
         }
         isRecycleBin = intent.getBooleanExtra(IS_RECYCLE_BIN, false)
         isLaunchedFromShortcut = intent.getBooleanExtra(IS_LAUNCHED_FROM_SHORTCUT, false)
@@ -312,6 +316,7 @@ class ThreadActivity : SimpleActivity() {
         val bottomBarColor = getBottomBarColor()
         binding.messageHolder.root.setBackgroundColor(bottomBarColor)
         binding.shortCodeHolder.root.setBackgroundColor(bottomBarColor)
+        applyChatPalette()
     }
 
     override fun onPause() {
@@ -864,14 +869,8 @@ class ThreadActivity : SimpleActivity() {
             threadSendMessage.compoundDrawables.forEach {
                 it?.applyColorFilter(Color.WHITE)
             }
-            threadSendMessage.background.mutate().applyColorFilter(getColor(R.color.arc_bubble_sent))
 
             confirmManageContacts.applyColorFilter(textColor)
-            threadAddAttachment.applyColorFilter(textColor)
-            val isDarkBackground = ColorUtils.calculateLuminance(getProperBackgroundColor()) < 0.5
-            threadAddAttachment.background.mutate().applyColorFilter(
-                getColor(if (isDarkBackground) R.color.arc_round_button_dark else R.color.arc_round_button_light)
-            )
 
             val properPrimaryColor = getProperPrimaryColor()
             threadMessagesFastscroller.updateColors(properPrimaryColor)
@@ -880,6 +879,7 @@ class ThreadActivity : SimpleActivity() {
             threadCharacterCounter.setTextSize(TypedValue.COMPLEX_UNIT_PX, getTextSize())
 
             threadTypeMessage.setTextSize(TypedValue.COMPLEX_UNIT_PX, getTextSize())
+            applyChatPalette()
             threadSendMessage.setOnClickListener {
                 sendMessage()
             }
@@ -1071,10 +1071,75 @@ class ThreadActivity : SimpleActivity() {
 
     private fun setupThreadTitle() {
         val title = conversation?.title
-        binding.threadToolbar.title = if (!title.isNullOrEmpty()) {
-            title
+        setHeaderTitle(
+            if (!title.isNullOrEmpty()) {
+                title
+            } else {
+                participants.getThreadTitle()
+            }
+        )
+    }
+
+    /** Centered header: contact photo (or initials) with the name under it. */
+    private fun setHeaderTitle(title: String) = binding.apply {
+        threadToolbar.title = null
+        threadHeaderName.text = title
+        val photoUri = participants.singleOrNull()?.photoUri.orEmpty()
+        SimpleContactsHelper(this@ThreadActivity).loadContactImage(photoUri, threadHeaderAvatar, title)
+    }
+
+    private fun applyChatPalette() = binding.apply {
+        val p = palette
+        val dp = resources.displayMetrics.density
+        window.decorView.setBackgroundColor(p.background)
+        threadCoordinator.setBackgroundColor(p.background)
+        threadHolder.setBackgroundColor(p.background)
+
+        updateTopBarColors(threadAppbar, p.bar)
+        threadToolbar.navigationIcon?.applyColorFilter(p.accent)
+        threadToolbar.overflowIcon?.applyColorFilter(p.accent)
+        for (i in 0 until threadToolbar.menu.size()) {
+            threadToolbar.menu.getItem(i).icon?.setTint(p.accent)
+        }
+        threadHeaderName.setTextColor(p.composerText)
+        if (p.serifTitle) {
+            threadHeaderName.typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+            threadHeaderName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
         } else {
-            participants.getThreadTitle()
+            threadHeaderName.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            threadHeaderName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        }
+
+        messageHolder.root.setBackgroundColor(p.bar)
+        shortCodeHolder.root.setBackgroundColor(p.bar)
+        messageHolder.threadTypeMessage.apply {
+            background = GradientDrawable().apply {
+                cornerRadius = 20 * dp
+                setStroke(dp.toInt().coerceAtLeast(1), p.composerStroke)
+                setColor(p.composerFill)
+            }
+            setTextColor(p.composerText)
+            setHintTextColor(p.composerHint)
+        }
+        messageHolder.threadAddAttachment.apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(p.roundButton)
+            }
+            applyColorFilter(p.roundButtonIcon)
+        }
+        messageHolder.threadSendMessage.apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(p.sendTop, p.sendBottom)
+            ).apply { shape = GradientDrawable.OVAL }
+            if (p.sendGlow && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                outlineAmbientShadowColor = p.sendTop
+                outlineSpotShadowColor = p.sendTop
+                elevation = 8 * dp
+            } else {
+                elevation = 0f
+            }
         }
     }
 

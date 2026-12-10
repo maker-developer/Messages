@@ -13,7 +13,6 @@ import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.constraintlayout.widget.ConstraintSet
-import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.DiffUtil
@@ -37,7 +36,6 @@ import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.copyToClipboard
 import org.fossify.commons.extensions.formatDateOrTime
 import org.fossify.commons.extensions.getContrastColor
-import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getTextSize
 import org.fossify.commons.extensions.getTimeFormat
@@ -72,6 +70,7 @@ import org.fossify.messages.extensions.isPlayableAudioMimeType
 import org.fossify.messages.extensions.isVCardMimeType
 import org.fossify.messages.extensions.isVideoMimeType
 import org.fossify.messages.extensions.launchViewIntent
+import org.fossify.messages.helpers.chatPalette
 import org.fossify.messages.views.BubbleDrawable
 import org.fossify.messages.extensions.startContactDetailsIntent
 import org.fossify.messages.extensions.subscriptionManagerCompat
@@ -108,12 +107,8 @@ class ThreadAdapter(
     private val hasMultipleSIMCards = (activity.subscriptionManagerCompat().activeSubscriptionInfoList?.size ?: 0) > 1
     private val maxChatBubbleWidth = (activity.usableScreenSize.x * 0.8f).toInt()
     private val density = activity.resources.displayMetrics.density
-    private val isDarkBackground = ColorUtils.calculateLuminance(activity.getProperBackgroundColor()) < 0.5
-    private val sentBubbleColor = activity.getColor(R.color.arc_bubble_sent)
-    private val receivedBubbleColor = activity.getColor(
-        if (isDarkBackground) R.color.arc_bubble_received_dark else R.color.arc_bubble_received_light
-    )
-    private val metaTextColor = activity.getColor(R.color.arc_meta_text)
+    private val palette = activity.chatPalette()
+    private val metaTextColor = palette.meta
 
     companion object {
         private const val MAX_MEDIA_HEIGHT_RATIO = 3
@@ -439,8 +434,8 @@ class ThreadAdapter(
         }
     }
 
-    private fun applyBubble(body: View, isSent: Boolean, hasTail: Boolean, color: Int) {
-        val bubble = BubbleDrawable(color, isSent, hasTail, density)
+    private fun applyBubble(body: View, isSent: Boolean, hasTail: Boolean, topColor: Int, bottomColor: Int) {
+        val bubble = BubbleDrawable(topColor, bottomColor, isSent, hasTail, density)
         body.background = bubble
         val inner = (12 * density).toInt()
         val tailSide = inner + bubble.tailWidth.toInt()
@@ -479,9 +474,9 @@ class ThreadAdapter(
             }
 
             threadMessageBody.apply {
-                applyBubble(this, isSent = false, hasTail = hasTail, color = receivedBubbleColor)
-                setTextColor(textColor)
-                setLinkTextColor(activity.getProperPrimaryColor())
+                applyBubble(this, isSent = false, hasTail = hasTail, topColor = palette.received, bottomColor = palette.received)
+                setTextColor(palette.receivedText)
+                setLinkTextColor(palette.accent)
             }
 
             if (!activity.isFinishing && !activity.isDestroyed) {
@@ -512,7 +507,7 @@ class ThreadAdapter(
                 applyTo(threadMessageHolder)
             }
 
-            val contrastColor = Color.WHITE
+            val contrastColor = palette.sentText
 
             threadMessageBody.apply {
                 updateLayoutParams<RelativeLayout.LayoutParams> {
@@ -520,7 +515,7 @@ class ThreadAdapter(
                     addRule(RelativeLayout.ALIGN_PARENT_END)
                 }
 
-                applyBubble(this, isSent = true, hasTail = hasTail, color = sentBubbleColor)
+                applyBubble(this, isSent = true, hasTail = hasTail, topColor = palette.sentTop, bottomColor = palette.sentBottom)
                 setTextColor(contrastColor)
                 setLinkTextColor(contrastColor)
 
@@ -652,11 +647,20 @@ class ThreadAdapter(
     private fun setupDateTime(view: View, dateTime: ThreadDateTime) {
         ItemThreadDateTimeBinding.bind(view).apply {
             threadDateTime.apply {
-                text = (dateTime.date * 1000L).formatDateOrTime(
+                val millis = dateTime.date * 1000L
+                val formatted = millis.formatDateOrTime(
                     context = context,
                     hideTimeOnOtherDays = false,
                     showCurrentYear = false
                 )
+                text = if (android.text.format.DateUtils.isToday(millis)) {
+                    val today = context.getString(R.string.arc_today)
+                    android.text.SpannableString("$today $formatted").apply {
+                        setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, today.length, 0)
+                    }
+                } else {
+                    formatted
+                }
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize * 0.75f)
             }
             threadDateTime.setTextColor(metaTextColor)
@@ -684,8 +688,8 @@ class ThreadAdapter(
 
     private fun setupThreadSending(view: View) {
         ItemThreadSendingBinding.bind(view).threadSending.apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize)
-            setTextColor(textColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize * 0.75f)
+            setTextColor(metaTextColor)
         }
     }
 

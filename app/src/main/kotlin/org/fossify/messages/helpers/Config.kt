@@ -16,6 +16,10 @@ class Config(context: Context) : BaseConfig(context) {
 
     fun getUseSIMIdAtNumber(number: String) = prefs.getInt(USE_SIM_ID_PREFIX + number, 0)
 
+    var chatStyle: Int
+        get() = prefs.getInt(CHAT_STYLE, CHAT_STYLE_AIRE)
+        set(chatStyle) = prefs.edit().putInt(CHAT_STYLE, chatStyle).apply()
+
     var showCharacterCounter: Boolean
         get() = prefs.getBoolean(SHOW_CHARACTER_COUNTER, false)
         set(showCharacterCounter) = prefs.edit()

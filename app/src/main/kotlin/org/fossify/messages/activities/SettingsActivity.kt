@@ -35,6 +35,9 @@ import org.fossify.messages.dialogs.ExportMessagesDialog
 import org.fossify.messages.extensions.config
 import org.fossify.messages.extensions.emptyMessagesRecycleBin
 import org.fossify.messages.extensions.messagesDB
+import org.fossify.messages.helpers.CHAT_STYLE_AIRE
+import org.fossify.messages.helpers.CHAT_STYLE_NOCHE
+import org.fossify.messages.helpers.CHAT_STYLE_TINTA
 import org.fossify.messages.helpers.FILE_SIZE_100_KB
 import org.fossify.messages.helpers.FILE_SIZE_1_MB
 import org.fossify.messages.helpers.FILE_SIZE_200_KB
@@ -98,6 +101,7 @@ class SettingsActivity : SimpleActivity() {
         setupTopAppBar(binding.settingsAppbar, NavigationIcon.Arrow)
 
         setupCustomizeColors()
+        setupChatStyle()
         setupCustomizeNotifications()
         setupUseEnglish()
         setupLanguage()
@@ -223,6 +227,29 @@ class SettingsActivity : SimpleActivity() {
         settingsChangeDateTimeFormatHolder.setOnClickListener {
             ChangeDateTimeFormatDialog(this@SettingsActivity) {
                 refreshConversations()
+            }
+        }
+    }
+
+    private fun getChatStyleText() = getString(
+        when (config.chatStyle) {
+            CHAT_STYLE_NOCHE -> R.string.arc_style_noche
+            CHAT_STYLE_TINTA -> R.string.arc_style_tinta
+            else -> R.string.arc_style_aire
+        }
+    )
+
+    private fun setupChatStyle() = binding.apply {
+        settingsChatStyle.text = getChatStyleText()
+        settingsChatStyleHolder.setOnClickListener {
+            val items = arrayListOf(
+                RadioItem(CHAT_STYLE_AIRE, getString(R.string.arc_style_aire)),
+                RadioItem(CHAT_STYLE_NOCHE, getString(R.string.arc_style_noche)),
+                RadioItem(CHAT_STYLE_TINTA, getString(R.string.arc_style_tinta)),
+            )
+            RadioGroupDialog(this@SettingsActivity, items, config.chatStyle) {
+                config.chatStyle = it as Int
+                settingsChatStyle.text = getChatStyleText()
             }
         }
     }

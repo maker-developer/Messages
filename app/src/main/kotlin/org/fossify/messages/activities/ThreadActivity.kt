@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
 import android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -41,6 +42,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -859,13 +861,17 @@ class ThreadActivity : SimpleActivity() {
         val textColor = getProperTextColor()
 
         binding.messageHolder.apply {
-            threadSendMessage.setTextColor(textColor)
             threadSendMessage.compoundDrawables.forEach {
-                it?.applyColorFilter(textColor)
+                it?.applyColorFilter(Color.WHITE)
             }
+            threadSendMessage.background.mutate().applyColorFilter(getColor(R.color.arc_bubble_sent))
 
             confirmManageContacts.applyColorFilter(textColor)
             threadAddAttachment.applyColorFilter(textColor)
+            val isDarkBackground = ColorUtils.calculateLuminance(getProperBackgroundColor()) < 0.5
+            threadAddAttachment.background.mutate().applyColorFilter(
+                getColor(if (isDarkBackground) R.color.arc_round_button_dark else R.color.arc_round_button_light)
+            )
 
             val properPrimaryColor = getProperPrimaryColor()
             threadMessagesFastscroller.updateColors(properPrimaryColor)
@@ -1913,11 +1919,11 @@ class ThreadActivity : SimpleActivity() {
     private fun updateMessageType() {
         val text = binding.messageHolder.threadTypeMessage.text.toString()
         val stringId = if (isMmsMessage(text)) {
-            R.string.mms
+            R.string.arc_multimedia_message
         } else {
-            R.string.sms
+            R.string.arc_text_message
         }
-        binding.messageHolder.threadSendMessage.setText(stringId)
+        binding.messageHolder.threadTypeMessage.setHint(stringId)
     }
 
     private fun showScheduledMessageInfo(message: Message) {
@@ -2037,7 +2043,7 @@ class ThreadActivity : SimpleActivity() {
             R.drawable.ic_send_vector
         }
         ResourcesCompat.getDrawable(resources, drawableResId, theme)?.apply {
-            applyColorFilter(getProperTextColor())
+            applyColorFilter(Color.WHITE)
             binding.messageHolder.threadSendMessage.setCompoundDrawablesWithIntrinsicBounds(
                 null, this, null, null
             )

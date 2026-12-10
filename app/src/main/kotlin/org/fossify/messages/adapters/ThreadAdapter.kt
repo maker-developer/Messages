@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.constraintlayout.widget.ConstraintSet
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.DiffUtil
@@ -36,6 +37,7 @@ import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.copyToClipboard
 import org.fossify.commons.extensions.formatDateOrTime
 import org.fossify.commons.extensions.getContrastColor
+import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getTextSize
 import org.fossify.commons.extensions.getTimeFormat
@@ -70,6 +72,7 @@ import org.fossify.messages.extensions.isPlayableAudioMimeType
 import org.fossify.messages.extensions.isVCardMimeType
 import org.fossify.messages.extensions.isVideoMimeType
 import org.fossify.messages.extensions.launchViewIntent
+import org.fossify.messages.views.BubbleDrawable
 import org.fossify.messages.extensions.startContactDetailsIntent
 import org.fossify.messages.extensions.subscriptionManagerCompat
 import org.fossify.messages.helpers.EXTRA_VCARD_URI
@@ -104,6 +107,13 @@ class ThreadAdapter(
     @SuppressLint("MissingPermission")
     private val hasMultipleSIMCards = (activity.subscriptionManagerCompat().activeSubscriptionInfoList?.size ?: 0) > 1
     private val maxChatBubbleWidth = (activity.usableScreenSize.x * 0.8f).toInt()
+    private val density = activity.resources.displayMetrics.density
+    private val isDarkBackground = ColorUtils.calculateLuminance(activity.getProperBackgroundColor()) < 0.5
+    private val sentBubbleColor = activity.getColor(R.color.arc_bubble_sent)
+    private val receivedBubbleColor = activity.getColor(
+        if (isDarkBackground) R.color.arc_bubble_received_dark else R.color.arc_bubble_received_light
+    )
+    private val metaTextColor = activity.getColor(R.color.arc_meta_text)
 
     companion object {
         private const val MAX_MEDIA_HEIGHT_RATIO = 3
@@ -194,7 +204,7 @@ class ThreadAdapter(
                 is ThreadError -> setupThreadError(itemView)
                 is ThreadSent -> setupThreadSuccess(itemView, item.delivered)
                 is ThreadSending -> setupThreadSending(itemView)
-                is Message -> setupView(holder, itemView, item)
+                is Message -> setupView(holder, itemView, item, position)
             }
         }
         bindViewHolder(holder)
@@ -355,7 +365,14 @@ class ThreadAdapter(
         smoothScroll: Boolean = false
     ) {
         val latestMessages = newMessages.toMutableList()
+        val oldSize = currentList.size
         submitList(latestMessages) {
+            // Bubble tails and spacing depend on the neighbours: refresh the old last items
+            // when new ones are appended so the previous "last bubble" loses its tail.
+            if (latestMessages.size > oldSize && oldSize > 0) {
+                val start = maxOf(0, oldSize - 3)
+                notifyItemRangeChanged(start, oldSize - start)
+            }
             if (scrollPosition != -1) {
                 if (smoothScroll) {
                     recyclerView.smoothScrollToPosition(scrollPosition)
@@ -366,8 +383,19 @@ class ThreadAdapter(
         }
     }
 
-    private fun setupView(holder: ViewHolder, view: View, message: Message) {
+    private fun ThreadItem?.isSameGroupAs(message: Message): Boolean {
+        val other = this as? Message ?: return false
+        if (other.isReceivedMessage() != message.isReceivedMessage()) return false
+        return !message.isReceivedMessage() || other.senderPhoneNumber == message.senderPhoneNumber
+    }
+
+    private fun setupView(holder: ViewHolder, view: View, message: Message, position: Int) {
+        val joinsPrevious = currentList.getOrNull(position - 1).isSameGroupAs(message)
+        val isLastOfGroup = !currentList.getOrNull(position + 1).isSameGroupAs(message)
         ItemMessageBinding.bind(view).apply {
+            threadMessageHolder.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = ((if (joinsPrevious) 2 else 10) * density).toInt()
+            }
             threadMessageHolder.isSelected = selectedKeys.contains(message.getSelectionKey())
             threadMessageBody.apply {
                 text = message.body
@@ -384,9 +412,9 @@ class ThreadAdapter(
             }
 
             if (message.isReceivedMessage()) {
-                setupReceivedMessageView(messageBinding = this, message = message)
+                setupReceivedMessageView(messageBinding = this, message = message, hasTail = isLastOfGroup)
             } else {
-                setupSentMessageView(messageBinding = this, message = message)
+                setupSentMessageView(messageBinding = this, message = message, hasTail = isLastOfGroup)
             }
 
             threadMessageAttachmentsHolder.removeAllViews()
@@ -411,7 +439,20 @@ class ThreadAdapter(
         }
     }
 
-    private fun setupReceivedMessageView(messageBinding: ItemMessageBinding, message: Message) {
+    private fun applyBubble(body: View, isSent: Boolean, hasTail: Boolean, color: Int) {
+        val bubble = BubbleDrawable(color, isSent, hasTail, density)
+        body.background = bubble
+        val inner = (12 * density).toInt()
+        val tailSide = inner + bubble.tailWidth.toInt()
+        val vertical = (7 * density).toInt()
+        if (isSent) {
+            body.setPadding(inner, vertical, tailSide, vertical)
+        } else {
+            body.setPadding(tailSide, vertical, inner, vertical)
+        }
+    }
+
+    private fun setupReceivedMessageView(messageBinding: ItemMessageBinding, message: Message, hasTail: Boolean) {
         messageBinding.apply {
             with(ConstraintSet()) {
                 clone(threadMessageHolder)
@@ -420,7 +461,14 @@ class ThreadAdapter(
                 applyTo(threadMessageHolder)
             }
 
-            threadMessageSenderPhoto.beVisible()
+            // Like a group chat: the avatar only next to the last bubble of each run, and no
+            // avatar at all in one-to-one conversations.
+            val isGroupChat = message.participants.size > 1
+            threadMessageSenderPhoto.visibility = when {
+                !isGroupChat -> View.GONE
+                hasTail -> View.VISIBLE
+                else -> View.INVISIBLE
+            }
             threadMessageSenderPhoto.setOnClickListener {
                 val contact = message.getSender()!!
                 activity.getContactFromAddress(contact.phoneNumbers.first().normalizedNumber) {
@@ -431,7 +479,7 @@ class ThreadAdapter(
             }
 
             threadMessageBody.apply {
-                background = AppCompatResources.getDrawable(activity, R.drawable.item_received_background)
+                applyBubble(this, isSent = false, hasTail = hasTail, color = receivedBubbleColor)
                 setTextColor(textColor)
                 setLinkTextColor(activity.getProperPrimaryColor())
             }
@@ -455,7 +503,7 @@ class ThreadAdapter(
         }
     }
 
-    private fun setupSentMessageView(messageBinding: ItemMessageBinding, message: Message) {
+    private fun setupSentMessageView(messageBinding: ItemMessageBinding, message: Message, hasTail: Boolean) {
         messageBinding.apply {
             with(ConstraintSet()) {
                 clone(threadMessageHolder)
@@ -464,8 +512,7 @@ class ThreadAdapter(
                 applyTo(threadMessageHolder)
             }
 
-            val primaryColor = activity.getProperPrimaryColor()
-            val contrastColor = primaryColor.getContrastColor()
+            val contrastColor = Color.WHITE
 
             threadMessageBody.apply {
                 updateLayoutParams<RelativeLayout.LayoutParams> {
@@ -473,8 +520,7 @@ class ThreadAdapter(
                     addRule(RelativeLayout.ALIGN_PARENT_END)
                 }
 
-                background = AppCompatResources.getDrawable(activity, R.drawable.item_sent_background)
-                background.applyColorFilter(primaryColor)
+                applyBubble(this, isSent = true, hasTail = hasTail, color = sentBubbleColor)
                 setTextColor(contrastColor)
                 setLinkTextColor(contrastColor)
 
@@ -611,9 +657,9 @@ class ThreadAdapter(
                     hideTimeOnOtherDays = false,
                     showCurrentYear = false
                 )
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize * 0.75f)
             }
-            threadDateTime.setTextColor(textColor)
+            threadDateTime.setTextColor(metaTextColor)
 
             threadSimIcon.beVisibleIf(hasMultipleSIMCards)
             threadSimNumber.beVisibleIf(hasMultipleSIMCards)
@@ -627,8 +673,7 @@ class ThreadAdapter(
 
     private fun setupThreadSuccess(view: View, isDelivered: Boolean) {
         ItemThreadSuccessBinding.bind(view).apply {
-            threadSuccess.setImageResource(if (isDelivered) R.drawable.ic_check_double_vector else org.fossify.commons.R.drawable.ic_check_vector)
-            threadSuccess.applyColorFilter(textColor)
+            threadSuccess.setText(if (isDelivered) R.string.arc_delivered else R.string.arc_sent)
         }
     }
 

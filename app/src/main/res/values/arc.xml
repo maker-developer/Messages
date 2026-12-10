@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chat look ("ARC" design) -->
+    <color name="arc_bubble_sent">#2F7BF6</color>
+    <color name="arc_bubble_received_light">#E9E9EE</color>
+    <color name="arc_bubble_received_dark">#2B2B31</color>
+    <color name="arc_meta_text">#8E8E93</color>
+    <color name="arc_composer_stroke">#40888890</color>
+    <color name="arc_round_button_light">#ECECF0</color>
+    <color name="arc_round_button_dark">#2C2C33</color>
+
+    <string name="arc_delivered">Delivered</string>
+    <string name="arc_sent">Sent</string>
+    <string name="arc_text_message">Text message</string>
+    <string name="arc_multimedia_message">Multimedia message</string>
+</resources>

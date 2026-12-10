@@ -13,8 +13,7 @@ Cada cambio subido a `main` compila una nueva versión (pestaña **Actions**) y 
 
 ## Firma
 
-La clave de firma va en los secrets del repositorio (Settings → Secrets and variables → Actions):
-`SIGNING_KEYSTORE_BASE64` y `SIGNING_PASSWORD`. Con ellos, cada versión se instala encima de la anterior.
-Sin ellos se compila una versión de prueba (debug) que hay que desinstalar para actualizar.
+La clave de firma está en `signing/` (decisión del dueño, para no depender de secrets).
+Por eso **el repositorio debe seguir siendo privado**. Cada versión se instala encima de la anterior.
 
 Identificador de la app: `com.makerdeveloper.messages` (puede convivir con Fossify Messages original).

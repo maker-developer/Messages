@@ -23,45 +23,28 @@ jobs:
           distribution: temurin
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode signing key
-        id: signing
-        env:
-          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      - name: Set up signing
+        # Personal app in a private repo: the owner chose to keep the key in signing/.
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SIGNING_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            {
-              echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks"
-              echo "SIGNING_KEY_ALIAS=mismensajes"
-              echo "SIGNING_KEY_PASSWORD=$SIGNING_PASSWORD"
-              echo "SIGNING_STORE_PASSWORD=$SIGNING_PASSWORD"
-            } >> "$GITHUB_ENV"
-            echo "variant=release" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::Signing secrets missing: building a debug APK (updates will need a reinstall)."
-            echo "variant=debug" >> "$GITHUB_OUTPUT"
-          fi
+          PW=$(cat signing/password.txt)
+          echo "::add-mask::$PW"
+          {
+            echo "SIGNING_STORE_FILE=$GITHUB_WORKSPACE/signing/release.jks"
+            echo "SIGNING_KEY_ALIAS=mismensajes"
+            echo "SIGNING_KEY_PASSWORD=$PW"
+            echo "SIGNING_STORE_PASSWORD=$PW"
+          } >> "$GITHUB_ENV"
 
       - name: Build APK
-        env:
-          VARIANT: ${{ steps.signing.outputs.variant }}
-        run: |
-          TASK=assembleFossRelease
-          [ "$VARIANT" = debug ] && TASK=assembleFossDebug
-          ./gradlew -PVERSION_CODE=$((1000 + ${{ github.run_number }})) "$TASK"
+        run: ./gradlew -PVERSION_CODE=$((1000 + ${{ github.run_number }})) assembleFossRelease
 
       - name: Publish APK as the "ultima" release
         env:
           GH_TOKEN: ${{ github.token }}
-          VARIANT: ${{ steps.signing.outputs.variant }}
         run: |
-          APK=$(ls app/build/outputs/apk/foss/$VARIANT/*.apk | head -1)
+          APK=$(ls app/build/outputs/apk/foss/release/*.apk | head -1)
           cp "$APK" mis-mensajes.apk
           gh release delete ultima --yes --cleanup-tag || true
           gh release create ultima mis-mensajes.apk \
-            --title "Última versión (#${{ github.run_number }}, $VARIANT)" \
+            --title "Última versión (#${{ github.run_number }})" \
             --notes "Compilada desde ${GITHUB_SHA::7}. Descarga mis-mensajes.apk e instálala."
-      - name: Remove signing key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/release.jks"

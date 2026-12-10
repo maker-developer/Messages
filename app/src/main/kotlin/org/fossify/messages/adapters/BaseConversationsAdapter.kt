@@ -26,6 +26,7 @@ import org.fossify.messages.activities.SimpleActivity
 import org.fossify.messages.databinding.ItemConversationBinding
 import org.fossify.messages.extensions.config
 import org.fossify.messages.extensions.getAllDrafts
+import org.fossify.messages.helpers.chatPalette
 import org.fossify.messages.models.Conversation
 
 @Suppress("LeakingThis")
@@ -140,23 +141,25 @@ abstract class BaseConversationsAdapter(
         }
     }
 
+    private val palette = activity.chatPalette()
+
     private fun setupView(view: View, conversation: Conversation) {
         ItemConversationBinding.bind(view).apply {
             root.setupViewBackground(activity)
             val smsDraft = drafts[conversation.threadId]
             draftIndicator.beVisibleIf(!smsDraft.isNullOrEmpty())
-            draftIndicator.setTextColor(properPrimaryColor)
+            draftIndicator.setTextColor(palette.accent)
 
             pinIndicator.beVisibleIf(
                 activity.config.pinnedConversations.contains(conversation.threadId.toString())
             )
-            pinIndicator.applyColorFilter(textColor)
+            pinIndicator.applyColorFilter(palette.meta)
 
             conversationFrame.isSelected = selectedKeys.contains(conversation.hashCode())
 
             conversationAddress.apply {
                 text = conversation.title
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize * 1.2f)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize * 1.15f)
             }
 
             conversationBodyShort.apply {
@@ -175,23 +178,23 @@ abstract class BaseConversationsAdapter(
             }
 
             val isUnread = !conversation.read
-            val style = if (isUnread) {
-                conversationBodyShort.alpha = 1f
-                if (conversation.isScheduled) Typeface.BOLD_ITALIC else Typeface.BOLD
-            } else {
-                conversationBodyShort.alpha = 0.7f
-                if (conversation.isScheduled) Typeface.ITALIC else Typeface.NORMAL
-            }
+            val bodyStyle = if (conversation.isScheduled) Typeface.ITALIC else Typeface.NORMAL
             val customTypeface = FontHelper.getTypeface(activity)
-            conversationAddress.setTypeface(customTypeface, style)
-            conversationBodyShort.setTypeface(customTypeface, style)
-            conversationDate.setTypeface(customTypeface, style)
+            conversationAddress.setTypeface(customTypeface, Typeface.BOLD)
+            conversationBodyShort.setTypeface(customTypeface, bodyStyle)
+            conversationDate.setTypeface(customTypeface, Typeface.NORMAL)
 
-            arrayListOf(conversationAddress, conversationBodyShort, conversationDate).forEach {
-                it.setTextColor(textColor)
-            }
+            conversationAddress.setTextColor(palette.composerText)
+            conversationBodyShort.setTextColor(if (isUnread) palette.composerText else palette.meta)
+            conversationBodyShort.alpha = 1f
+            conversationDate.setTextColor(palette.meta)
+            conversationChevron.applyColorFilter(palette.meta)
+            conversationDivider.setBackgroundColor(palette.divider)
 
-            setupBadgeCount(unreadCountBadge, isUnread, conversation.unreadCount)
+            // Unread: a small accent dot at the left edge instead of a counter badge.
+            unreadCountBadge.text = ""
+            unreadCountBadge.visibility = if (isUnread) View.VISIBLE else View.INVISIBLE
+            unreadCountBadge.background?.mutate()?.applyColorFilter(palette.accent)
             // at group conversations we use an icon as the placeholder, not any letter
             val placeholder = if (conversation.isGroupConversation) {
                 SimpleContactsHelper(activity).getColoredGroupIcon(conversation.title)

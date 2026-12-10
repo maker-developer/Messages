@@ -5,11 +5,21 @@ import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.graphics.drawable.LayerDrawable
+import android.os.Build
 import android.os.Bundle
 import android.provider.Telephony
 import android.text.TextUtils
+import android.util.TypedValue
+import android.view.View
+import android.view.ViewGroup
+import android.widget.PopupMenu
+import androidx.core.view.updateLayoutParams
+import org.fossify.commons.extensions.setSystemBarsAppearance
 import androidx.appcompat.content.res.AppCompatResources
 import org.fossify.commons.dialogs.PermissionRequiredDialog
 import org.fossify.commons.extensions.adjustAlpha
@@ -64,6 +74,7 @@ import org.fossify.messages.extensions.getMessages
 import org.fossify.messages.extensions.insertOrUpdateConversation
 import org.fossify.messages.extensions.messagesDB
 import org.fossify.messages.helpers.SEARCHED_MESSAGE_ID
+import org.fossify.messages.helpers.chatPalette
 import org.fossify.messages.helpers.THREAD_ID
 import org.fossify.messages.helpers.THREAD_TITLE
 import org.fossify.messages.models.Conversation
@@ -94,7 +105,11 @@ class MainActivity : SimpleActivity() {
         setupOptionsMenu()
         refreshMenuItems()
 
-        setupEdgeToEdge(padBottomImeAndSystem = listOf(binding.conversationsList))
+        setupEdgeToEdge(
+            padTopSystem = listOf(binding.mainHeader),
+            padBottomImeAndSystem = listOf(binding.conversationsList, binding.searchResultsList, binding.mainBottomBar)
+        )
+        setupArcChrome()
 
         checkAndDeleteOldRecycleBinMessages()
         clearAllMessagesIfNeeded {
@@ -124,7 +139,7 @@ class MainActivity : SimpleActivity() {
         }
 
         updateTextColors(binding.mainCoordinator)
-        binding.searchHolder.setBackgroundColor(getProperBackgroundColor())
+        applyArcColors()
 
         val properPrimaryColor = getProperPrimaryColor()
         binding.noConversationsPlaceholder2.setTextColor(properPrimaryColor)
@@ -146,7 +161,12 @@ class MainActivity : SimpleActivity() {
     }
 
     override fun onBackPressedCompat(): Boolean {
-        return if (binding.mainMenu.isSearchOpen) {
+        return if (binding.mainSearchField.text.isNotEmpty()) {
+            binding.mainSearchField.setText("")
+            binding.mainSearchField.clearFocus()
+            hideKeyboard()
+            true
+        } else if (binding.mainMenu.isSearchOpen) {
             binding.mainMenu.closeSearch()
             true
         } else {
@@ -185,6 +205,97 @@ class MainActivity : SimpleActivity() {
             }
             return@setOnMenuItemClickListener true
         }
+    }
+
+    /** Header (settings · title · more) and the floating search pill + compose button. */
+    private fun setupArcChrome() = binding.apply {
+        // The list sits under the header, whose height includes the status bar inset.
+        mainHeader.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) {
+                mainNestedScrollview.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    topMargin = bottom - top
+                }
+            }
+        }
+
+        mainSettingsButton.setOnClickListener { launchSettings() }
+        mainMoreButton.setOnClickListener { view ->
+            PopupMenu(this@MainActivity, view).apply {
+                inflate(R.menu.menu_main)
+                menu.findItem(R.id.show_recycle_bin).isVisible = config.useRecycleBin
+                menu.findItem(R.id.show_archived).isVisible = config.isArchiveAvailable
+                menu.findItem(R.id.settings).isVisible = false
+                setOnMenuItemClickListener { menuItem ->
+                    when (menuItem.itemId) {
+                        R.id.show_recycle_bin -> launchRecycleBin()
+                        R.id.show_archived -> launchArchivedConversations()
+                        R.id.about -> launchAbout()
+                        else -> return@setOnMenuItemClickListener false
+                    }
+                    true
+                }
+                show()
+            }
+        }
+        mainComposeButton.setOnClickListener { launchNewConversation() }
+
+        mainSearchField.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(editable: android.text.Editable?) {
+                val text = editable?.toString().orEmpty()
+                if (text.isNotEmpty()) {
+                    if (searchHolder.alpha < 1f || searchHolder.visibility != View.VISIBLE) {
+                        searchHolder.fadeIn()
+                    }
+                    searchTextChanged(text, forceUpdate = true)
+                } else {
+                    fadeOutSearch()
+                }
+            }
+        })
+    }
+
+    private fun applyArcColors() = binding.apply {
+        val p = chatPalette()
+        val dp = resources.displayMetrics.density
+        window.decorView.setBackgroundColor(p.background)
+        mainCoordinator.setBackgroundColor(p.background)
+        searchHolder.setBackgroundColor(p.background)
+        mainHeader.setBackgroundColor(p.background)
+        mainTitle.setTextColor(p.composerText)
+        if (p.serifTitle) {
+            mainTitle.typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+            mainTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+        } else {
+            mainTitle.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            mainTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+        }
+        listOf(mainSettingsButton, mainMoreButton).forEach {
+            it.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(p.roundButton)
+            }
+            it.applyColorFilter(p.roundButtonIcon)
+        }
+        mainSearchPill.background = GradientDrawable().apply {
+            cornerRadius = 25 * dp
+            setColor(p.composerFill)
+            setStroke(dp.toInt().coerceAtLeast(1), p.composerStroke)
+        }
+        mainSearchIcon.applyColorFilter(p.composerHint)
+        mainSearchField.setTextColor(p.composerText)
+        mainSearchField.setHintTextColor(p.composerHint)
+        mainComposeButton.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(p.sendTop, p.sendBottom)
+        ).apply { shape = GradientDrawable.OVAL }
+        mainComposeButton.applyColorFilter(Color.WHITE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            mainComposeButton.outlineSpotShadowColor = p.sendTop
+            mainComposeButton.outlineAmbientShadowColor = p.sendTop
+        }
+        window.setSystemBarsAppearance(p.background)
     }
 
     private fun refreshMenuItems() {

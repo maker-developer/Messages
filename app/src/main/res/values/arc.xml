@@ -11,11 +11,12 @@
 
     <string name="arc_delivered">Delivered</string>
     <string name="arc_sent">Sent</string>
-    <string name="arc_text_message">Text message</string>
-    <string name="arc_multimedia_message">Multimedia message</string>
+    <string name="arc_text_message">Text message • SMS</string>
+    <string name="arc_multimedia_message">Multimedia message • MMS</string>
     <string name="arc_today">Today</string>
     <string name="arc_chat_style">Chat style</string>
     <string name="arc_style_aire">Aire (default)</string>
     <string name="arc_style_noche">Noche (dark)</string>
     <string name="arc_style_tinta">Tinta (warm)</string>
+    <string name="arc_messages_title">Messages</string>
 </resources>
